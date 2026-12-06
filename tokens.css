@@ -1,0 +1,11 @@
+:root {
+  color-scheme:dark;
+  --ink:#101112;--stage:#0e0f11;--black:#11120f;--paper:#f4f3ed;--soft:#c9cbca;--muted:#a4a8a9;
+  --rule:#333637;--strong-rule:#535855;--surface:#191c1c;--lime:#d8fb41;--lime-light:#ecff98;
+  --dot:#575c58;--glass:rgba(18,21,21,.86);--glass-rule:rgba(244,245,237,.32);
+  --plate-tee:#c9c0d8;--plate-jacket:#b1bec7;--plate-tote:#d7cdbc;--plate-keychain:#b9cbb6;
+  --glaze:rgba(255,255,255,.25);--shade:rgba(22,25,24,.10);--shadow:rgba(24,25,32,.19);
+  --plate-btn-rule:rgba(16,17,18,.36);--plate-btn:rgba(255,255,255,.48);
+  --sans:"DM Sans","Segoe UI",Arial,sans-serif;--display:"Night display","Arial Narrow",Impact,sans-serif;
+  --cap:88rem;--hero-cap:108rem;--gutter:clamp(1.2rem,4.75vw,5.2rem);--gap:clamp(.85rem,1.4vw,1.5rem);
+}
