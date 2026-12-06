@@ -85,6 +85,11 @@ body.merch-dialog-open { overflow-y: hidden; }
 .merch-fit summary { width: fit-content; color: var(--merch-soft); cursor: pointer; font-size: .9rem; text-decoration: underline; text-underline-offset: .2em; padding: .3rem 0; }
 .merch-fit p { font-size: .94rem; color: var(--merch-soft); padding: .5rem 0; }
 .merch-surcharge:empty { display: none; }
+.merch-image-note:empty { display: none; }
+.merch-dialog .merch-image-note { margin: .6rem 0; color: var(--merch-soft); font-size: .875rem; }
+.merch-dialog .merch-package-photos { display: flex; flex-wrap: wrap; gap: .45rem; margin: 1rem 0; padding: 0; list-style: none; }
+.merch-package-photos li { display: grid; place-items: center; width: clamp(3rem, 12%, 4.5rem); aspect-ratio: 1; background: var(--merch-plate); border-radius: 2px; }
+.merch-package-photos img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .merch-dialog .merch-surcharge { color: var(--merch-soft); font-size: .875rem; margin: .6rem 0; }
 .merch-dialog .merch-offer { margin: 1rem 0; padding: .65rem .8rem; border-left: 2px solid var(--merch-acid); color: var(--merch-soft); background: var(--merch-tint); font-size: .9rem; }
 .merch-offer strong { display: block; font-weight: 600; color: var(--merch-white); }

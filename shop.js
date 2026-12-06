@@ -1,36 +1,9 @@
 (() => {
   'use strict';
 
-  const products = {
-    jacket: {
-      name: 'Varsity jacket', category: 'Apparel', price: 90,
-      description: 'Navy fleece, light sleeves and Astra’s orbital graphic across the back.',
-      sizes: ['S', 'M', 'L', 'XL', '2XL', '3XL']
-    },
-    tee: {
-      name: 'Astra graphic tee', category: 'Apparel', price: 37,
-      description: 'A black, 100% cotton tee with Euno on the chest and a space comic across the back.',
-      sizes: ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'],
-      surcharges: { '3XL': 3, '4XL': 4, '5XL': 6 }
-    },
-    tote: {
-      name: 'Astra tote', category: 'Accessories', price: 10,
-      description: 'A navy carryall with three illustrated panels from the Astra collection.'
-    },
-    keychain: {
-      name: 'Euno keychain', category: 'Accessories', price: 4,
-      description: 'Euno the Penguin in acrylic, ready for a set of keys or a backpack.',
-      designs: {
-        board: { label: 'Skate', photo: 'keychain' },
-        stars: { label: 'Stars', photo: 'keychain-stars' },
-        laptop: { label: 'Bugspray', photo: 'keychain-bugspray' }
-      }
-    }
-  };
-
-  const storageKey = 'cs-society-merch:demo-bag:v1';
+  const { products, packages, unitPrice, totals } = window.ZynaxCatalog;
+  const storageKey = 'cs-society-merch:zynax:bag:v1';
   const money = amount => 'RM ' + amount.toFixed(2);
-  const unitPrice = (id, size) => products[id].price + (products[id].surcharges?.[size] || 0);
   const validProduct = id => typeof id === 'string' && Object.hasOwn(products, id);
   const maxQuantity = 99;
   let bag = readBag();
@@ -38,11 +11,11 @@
   let content;
   let trigger;
   let selected;
+  let bundle;
 
   function imageKey(id, design, view = 'front') {
-    const designs = products[id].designs;
-    if (designs) return designs[design].photo;
-    return view === 'back' ? id + '-back' : id;
+    const item = products[id];
+    return item.designs ? item.designs[design].photo : item.photos[view];
   }
 
   function matchingLine(left, right) {
@@ -82,13 +55,6 @@
     refreshCount();
   }
 
-  function totals() {
-    const subtotal = bag.reduce((sum, line) => sum + unitPrice(line.id, line.size) * line.quantity, 0);
-    const count = id => bag.reduce((sum, line) => sum + (line.id === id ? line.quantity : 0), 0);
-    const discount = 5 * Math.min(count('tee'), count('tote'));
-    return { subtotal, discount, total: subtotal - discount };
-  }
-
   function createDialog() {
     dialog = document.createElement('dialog');
     dialog.className = 'merch-dialog';
@@ -98,6 +64,14 @@
     content = dialog.querySelector('.merch-dialog-content');
     dialog.addEventListener('click', handleDialogClick);
     dialog.addEventListener('change', event => {
+      const input = event.target;
+      if (dialog.dataset.view === 'package' && input.dataset.packageOption) {
+        const line = bundle.lines[Number(input.dataset.line)];
+        const option = input.dataset.packageOption;
+        line[option] = input.value;
+        updatePackage();
+        return;
+      }
       if (event.target.name === 'merch-size' && selected) {
         selected.size = event.target.value;
         updateProduct();
@@ -145,25 +119,46 @@
     return '<img data-shop-photo="' + imageKey(id, design, view) + '" alt="' + name + ', ' + detail + '">';
   }
 
+  function defaultLine(id, quantity = 1, design) {
+    const item = products[id];
+    return {
+      id, quantity,
+      size: item.sizes?.includes('M') ? 'M' : (item.sizes?.[0] || ''),
+      design: design || (item.designs ? Object.keys(item.designs)[0] : '')
+    };
+  }
+
+  function radioGroup(legend, name, options, current, extra = '') {
+    return `<fieldset class="merch-size-field"><legend>${legend}</legend><div class="merch-sizes">
+      ${options.map(([value, label]) => `<label><input type="radio" name="${name}" value="${value}" ${value === current ? 'checked' : ''} ${extra}><span>${label}</span></label>`).join('')}
+      </div></fieldset>`;
+  }
+
+  function sizeOptions(item) {
+    return item.sizes.map(size => [size, size]);
+  }
+
+  function designOptions(item) {
+    return Object.entries(item.designs).map(([key, design]) => [key, design.label]);
+  }
+
   function openProduct(id) {
     if (!validProduct(id)) return;
     const item = products[id];
-    selected = { id, size: item.sizes ? 'M' : '', design: item.designs ? Object.keys(item.designs)[0] : '', view: id === 'tee' ? 'back' : 'front' };
-    const sizingControls = item.sizes ? `
-      <fieldset class="merch-size-field">
-        <legend>Size</legend>
-        <div class="merch-sizes">${item.sizes.map(size => `<label><input type="radio" name="merch-size" value="${size}" ${size === selected.size ? 'checked' : ''}><span>${size}</span></label>`).join('')}</div>
-      </fieldset>
+    bundle = null;
+    selected = { ...defaultLine(id), view: 'front' };
+    const sizingControls = item.sizes ? `${radioGroup('Size', 'merch-size', sizeOptions(item), selected.size)}
       <details class="merch-fit"><summary>How to measure</summary><p>Lay a similar garment flat. Measure the chest from underarm to underarm and the length from the shoulder to the hem. Supplier measurements will be listed for the live sale.</p></details>` : '';
-    const designControls = item.designs ? `<fieldset class="merch-size-field"><legend>Design</legend><div class="merch-sizes">${Object.entries(item.designs).map(([key, design]) => `<label><input type="radio" name="merch-design" value="${key}" ${selected.design === key ? 'checked' : ''}><span>${design.label}</span></label>`).join('')}</div></fieldset>` : '';
-    const viewControls = item.designs ? '' : `<div class="merch-image-switch" role="group" aria-label="Product view">${['front', 'back'].map(view => `<button type="button" data-shop-action="view" data-view="${view}" aria-pressed="${view === selected.view}">${view === 'front' ? 'Front' : 'Back'}</button>`).join('')}</div>`;
-    const offer = id === 'tee' || id === 'tote'
-      ? '<p class="merch-offer"><strong>Demo package</strong> Save RM 5 for each T-shirt and tote pair in your bag.</p>' : '';
+    const designControls = item.designs ? radioGroup('Design', 'merch-design', designOptions(item), selected.design) : '';
+    const viewControls = item.photos?.back ? `<div class="merch-image-switch" role="group" aria-label="Product view">${['front', 'back'].map(view => `<button type="button" data-shop-action="view" data-view="${view}" aria-pressed="${view === selected.view}">${view === 'front' ? 'Front' : 'Back'}</button>`).join('')}</div>` : '';
+    const related = Object.values(packages).filter(pack => pack.items.some(member => member.id === id));
+    const offer = related.length
+      ? `<p class="merch-offer"><strong>Eligible packages</strong>${related.map(pack => pack.name).join(', ')}. Savings apply automatically in your bag.</p>` : '';
     show('product', `<div class="merch-product">
       <div class="merch-product-photo">${photo(id, selected.design, selected.view)}${viewControls}</div>
       <div class="merch-product-details"><p class="merch-category">${item.category}</p>
         ${heading(item.name)}<p class="merch-price" data-shop-price aria-live="polite"></p>
-        <p class="merch-description">${item.description}</p>
+        <p class="merch-description">${item.description}</p><p class="merch-image-note" data-shop-image-note></p>
         ${sizingControls}${designControls}<p class="merch-surcharge" data-shop-surcharge></p>${offer}
         <button class="merch-primary" type="button" data-shop-action="add">Add to bag</button>
       </div></div>`);
@@ -181,6 +176,8 @@
       loadPhoto(img);
     }
     content.querySelectorAll('[data-shop-action="view"]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === view)));
+    content.querySelector('[data-shop-image-note]').textContent =
+      id === 'tote' && view === 'back' ? 'Illustrative mockup of the unprinted reverse.' : '';
     const price = unitPrice(id, size);
     content.querySelector('[data-shop-price]').textContent = money(price);
     const surcharge = price - item.price;
@@ -192,27 +189,95 @@
     button.textContent = button.disabled ? 'Bag limit reached for this item' : 'Add to bag';
   }
 
-  function addProduct() {
-    if (!selected) return;
-    const { id, size, design } = selected;
-    const existing = bag.find(line => matchingLine(line, selected));
-    if (existing) existing.quantity = Math.min(maxQuantity, existing.quantity + 1);
-    else bag.push({ id, size, design, quantity: 1 });
+  function bagWith(additions) {
+    const next = bag.map(line => ({ ...line }));
+    for (const { id, size, design, quantity } of additions) {
+      const addition = { id, size, design, quantity };
+      const existing = next.find(line => matchingLine(line, addition));
+      if ((existing?.quantity || 0) + quantity > maxQuantity) return null;
+      if (existing) existing.quantity += quantity;
+      else next.push(addition);
+    }
+    return next;
+  }
+
+  function addLines(lines) {
+    const next = bagWith(lines);
+    if (!next) return;
+    bag = next;
     saveBag();
     renderBag();
   }
 
+  function openPackage(id) {
+    const pack = packages[id];
+    selected = null;
+    bundle = {
+      id,
+      lines: pack.items.map(item => defaultLine(item.id, item.quantity, item.design))
+    };
+    const options = bundle.lines.map((line, index) => {
+      const item = products[line.id];
+      if (item.sizes) {
+        return radioGroup(item.name + ' size', 'pack-size-' + index, sizeOptions(item), line.size,
+          `data-package-option="size" data-line="${index}"`);
+      }
+      if (item.designs && !pack.items[index].design) {
+        return radioGroup('Keychain design', 'pack-design-' + index, designOptions(item), line.design,
+          `data-package-option="design" data-line="${index}"`);
+      }
+      return '';
+    }).join('');
+    const photos = bundle.lines.map(line => `<li>${photo(line.id, line.design)}</li>`).join('');
+    show('package', `<div class="merch-panel">${heading(pack.name)}
+      <p class="merch-description">${pack.contents}.</p>
+      <ul class="merch-package-photos" aria-label="Included products">${photos}</ul>
+      ${options}
+      <dl class="merch-totals" aria-live="polite">
+        <div><dt>Individual prices</dt><dd data-pack-original></dd></div>
+        <div class="merch-saving"><dt>Package saving</dt><dd>−${money(pack.savings)}</dd></div>
+        <div class="merch-grand"><dt>Package total</dt><dd data-pack-total></dd></div>
+      </dl>
+      <p class="merch-surcharge" data-pack-note></p>
+      <button class="merch-primary" type="button" data-shop-action="add-package">Add package to bag</button>
+    </div>`);
+    updatePackage();
+  }
+
+  function updatePackage() {
+    const pack = packages[bundle.id];
+    const subtotal = bundle.lines.reduce((sum, line) => sum + unitPrice(line.id, line.size) * line.quantity, 0);
+    const tee = bundle.lines.find(line => line.id === 'tee');
+    const surcharge = subtotal - pack.original;
+    content.querySelector('[data-pack-original]').textContent = money(subtotal);
+    content.querySelector('[data-pack-total]').textContent = money(subtotal - pack.savings);
+    content.querySelector('[data-pack-note]').textContent = surcharge
+      ? `Includes the ${money(surcharge)} T-shirt surcharge for ${tee.size}.` : '';
+    content.querySelectorAll('[data-shop-photo]').forEach((img, index) => {
+      const line = bundle.lines[index];
+      const key = imageKey(line.id, line.design);
+      if (img.dataset.shopPhoto === key) return;
+      img.dataset.shopPhoto = key;
+      img.alt = products[line.id].name + ', ' + products[line.id].designs[line.design].label;
+      loadPhoto(img);
+    });
+    const add = content.querySelector('[data-shop-action="add-package"]');
+    add.disabled = !bagWith(bundle.lines);
+    add.textContent = add.disabled ? 'Bag limit reached for a package item' : 'Add package to bag';
+  }
+
   function summary() {
-    const { subtotal, discount, total } = totals();
+    const { subtotal, applied, total } = totals(bag);
     return `<dl class="merch-totals">
       <div><dt>Subtotal</dt><dd>${money(subtotal)}</dd></div>
-      ${discount ? `<div class="merch-saving"><dt>T-shirt + tote package</dt><dd>−${money(discount)}</dd></div>` : ''}
+      ${applied.map(({ id, quantity, savings }) => `<div class="merch-saving"><dt>${packages[id].name}${quantity > 1 ? ' × ' + quantity : ''}</dt><dd>−${money(savings)}</dd></div>`).join('')}
       <div class="merch-grand"><dt>Total</dt><dd>${money(total)}</dd></div>
     </dl>`;
   }
 
   function renderBag(restore) {
     selected = null;
+    bundle = null;
     if (!bag.length) {
       show('bag', `<div class="merch-panel">${heading('Your bag')}<p class="merch-empty">Your bag is empty.</p><button class="merch-primary" type="button" data-shop-action="browse">Browse collection</button></div>`);
       return;
@@ -246,7 +311,7 @@
 
   function confirmOrder() {
     if (!bag.length) return renderBag();
-    const { total } = totals();
+    const { total } = totals(bag);
     const ref = 'DEMO-' + (Date.now() % 0x1000000).toString(16).padStart(6, '0').toUpperCase();
     bag = [];
     saveBag();
@@ -260,8 +325,9 @@
     if (id === 'sizing') {
       show('info', `<div class="merch-panel">${heading('Size & fit')}<h3 class="merch-subtitle">Measure a piece you own</h3>
         <p class="merch-description">Lay a similar garment flat. Measure the chest across from underarm to underarm, then the length from the top of the shoulder to the hem. Supplier measurements will be listed for the live sale.</p>
-        <h3 class="merch-subtitle">T-shirt size pricing</h3><p class="merch-description">The sample tee starts at RM 37. Selecting a size updates the item price before you add it to your bag.</p>
-        <dl class="merch-totals"><div><dt>XS through 2XL</dt><dd>RM 37</dd></div><div><dt>3XL</dt><dd>RM 40</dd></div><div><dt>4XL</dt><dd>RM 41</dd></div><div><dt>5XL</dt><dd>RM 43</dd></div></dl></div>`);
+        <h3 class="merch-subtitle">T-shirt size pricing</h3><p class="merch-description">The same T-shirt size surcharges apply in packages B, D and E.</p>
+        <dl class="merch-totals"><div><dt>XS through 2XL</dt><dd>${money(products.tee.price)}</dd></div>
+        ${Object.keys(products.tee.surcharges).map(size => `<div><dt>${size}</dt><dd>${money(unitPrice('tee', size))}</dd></div>`).join('')}</dl></div>`);
     } else if (id === 'pickup') {
       show('info', `<div class="merch-panel">${heading('Campus pickup')}<p class="merch-description">The Society’s merchandise is collected on campus at USM. For the live sale, the committee will publish the pickup point and collection window here.</p>
         <h3 class="merch-subtitle">At the collection desk</h3><p class="merch-description">Bring your order reference so the team can find your items and confirm your sizes.</p>
@@ -302,7 +368,8 @@
         break;
       case 'browse': closeAndBrowse(); break;
       case 'bag': renderBag(); break;
-      case 'add': addProduct(); break;
+      case 'add': if (selected) addLines([selected]); break;
+      case 'add-package': if (bundle) addLines(bundle.lines); break;
       case 'checkout': renderCheckout(); break;
       case 'confirm': confirmOrder(); break;
       case 'remove':
@@ -324,13 +391,15 @@
     createDialog();
     refreshCount();
     document.addEventListener('click', event => {
-      const button = event.target.closest('[data-product],[data-bag],[data-info]');
+      const button = event.target.closest('[data-product],[data-package],[data-bag],[data-info]');
       if (!button || dialog.contains(button)) return;
       if (button.hasAttribute('data-product') && !validProduct(button.dataset.product)) return;
+      if (button.hasAttribute('data-package') && !Object.hasOwn(packages, button.dataset.package)) return;
       if (button.hasAttribute('data-info') && !['sizing', 'pickup'].includes(button.dataset.info)) return;
       event.preventDefault();
       trigger = button;
       if (button.hasAttribute('data-product')) openProduct(button.dataset.product);
+      else if (button.hasAttribute('data-package')) openPackage(button.dataset.package);
       else if (button.hasAttribute('data-bag')) renderBag();
       else openInfo(button.dataset.info);
     });
@@ -342,6 +411,7 @@
       if (dialog.dataset.view === 'bag') renderBag();
       if (dialog.dataset.view === 'checkout') renderCheckout();
       if (dialog.dataset.view === 'product') updateProduct();
+      if (dialog.dataset.view === 'package') updatePackage();
     });
   }
 
